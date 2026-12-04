@@ -10,17 +10,18 @@ export interface CardTemplate { name: string; body: string }
 export const DEFAULT_TEMPLATE = 'Sentence: {{sentence}}\n\nQuestion: {{question}}\n\nAnswer: {{answer}}';
 
 export function exactCloze(text: string, start: number, end: number): string {
-	if (!Number.isInteger(start) || !Number.isInteger(end) || start < 0 || end > text.length || end <= start) throw new Error('Select one nonempty text span.');
+	if (typeof text !== 'string' || !Number.isInteger(start) || !Number.isInteger(end) || start < 0 || end > text.length || end <= start) throw new Error('Select one nonempty text span.');
 	if (text.includes('{{') || text.includes('}}') || text.slice(start, end).includes('::') || text.slice(start, end).endsWith('}')) throw new Error('This text has reserved cloze markers. Use a question and answer.');
 	return text.slice(0, start) + '{{c1::' + text.slice(start, end) + '}}' + text.slice(end);
 }
 
 export function escapeMarkdown(text: string): string {
+	if (typeof text !== 'string') return '';
 	return text.replace(/([\\`*_[\]<>|#!])/g, '\\$1');
 }
 
 export function validateTemplate(body: string): void {
-	if (!body.trim() || body.length > 10000) throw new Error('A template must have 1 to 10000 characters.');
+	if (typeof body !== 'string' || !body.trim() || body.length > 10000) throw new Error('A template must have 1 to 10000 characters.');
 	const tokens = [...body.matchAll(/\{\{([^}]+)\}\}/g)].map((m) => m[1]);
 	if (tokens.some((t) => !['sentence', 'question', 'answer'].includes(t ?? ''))) throw new Error('Use only sentence, question and answer placeholders.');
 	if (!body.includes('{{sentence}}')) throw new Error('The template must include {{sentence}}.');
@@ -28,7 +29,7 @@ export function validateTemplate(body: string): void {
 
 /** Metadata stays outside the template so a custom body cannot remove the source. */
 export function renderCards(cards: Card[], template = DEFAULT_TEMPLATE): string {
-	if (!cards.length) throw new Error('Select at least one cue and set its answer.');
+	if (!Array.isArray(cards) || !cards.length) throw new Error('Select at least one cue and set its answer.');
 	validateTemplate(template);
 	const blocks = cards.map((card, index) => {
 		const a = card.answer;
@@ -43,9 +44,10 @@ export function renderCards(cards: Card[], template = DEFAULT_TEMPLATE): string 
 
 /** Refuse paths that could leave the vault or enter the app config folder. */
 export function validateOutputPath(path: string, configDir: string): void {
-	if (!path || path.startsWith('/') || path.includes('\\') || /[:*?"<>|]/.test(path) || [...path].some((char) => char.charCodeAt(0) < 32) || !path.endsWith('.md')) throw new Error('Use a vault path with a .md extension.');
+	if (typeof path !== 'string' || !path || path.startsWith('/') || path.includes('\\') || /[:*?"<>|]/.test(path) || [...path].some((char) => char.charCodeAt(0) < 32) || !path.endsWith('.md')) throw new Error('Use a vault path with a .md extension.');
+	const cleanConfig = typeof configDir === 'string' ? configDir : '';
 	const parts = path.split('/');
-	if (parts.some((part) => !part.trim() || part === '.' || part === '..') || path === configDir || path.startsWith(configDir + '/')) throw new Error('Use a note path outside the app config folder.');
+	if (parts.some((part) => !part.trim() || part === '.' || part === '..') || (cleanConfig && (path === cleanConfig || path.startsWith(cleanConfig + '/')))) throw new Error('Use a note path outside the app config folder.');
 }
 
 export function availablePath(path: string, exists: (path: string) => boolean): string {

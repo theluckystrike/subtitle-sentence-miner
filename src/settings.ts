@@ -1,4 +1,4 @@
-import { PluginSettingTab, type SettingDefinitionItem, type Setting } from 'obsidian';
+import { PluginSettingTab, normalizePath, type SettingDefinitionItem, type Setting } from 'obsidian';
 import { sponsorsSettingItems, proNoticeKind, renderProValueCard } from './license/github-obsidian';
 import { PRO_UI } from './pro';
 import { validateTemplate, type CardTemplate } from './cards';
@@ -12,12 +12,16 @@ export function normalizeSettings(saved: unknown): SubtitleSentenceMinerSettings
 	const s = saved && typeof saved === 'object' ? saved as Partial<SubtitleSentenceMinerSettings> : {};
 	const templates: CardTemplate[] = [];
 	if (Array.isArray(s.templates)) for (const item of s.templates) {
-		if (!item || typeof item.name !== 'string' || !item.name.trim() || item.name.length > 80 || typeof item.body !== 'string') continue;
+		if (!item || typeof item.name !== 'string' || typeof item.body !== 'string') continue;
+		const cleanName = item.name.trim();
+		if (!cleanName || cleanName.length > 80) continue;
 		try { validateTemplate(item.body); } catch { continue; }
-		if (!templates.some((t) => t.name === item.name)) templates.push({ name: item.name, body: item.body });
+		if (!templates.some((t) => t.name === cleanName)) templates.push({ name: cleanName, body: item.body });
 		if (templates.length === 30) break;
 	}
-	return { outputPath: typeof s.outputPath === 'string' && s.outputPath.trim() ? s.outputPath : DEFAULT_SETTINGS.outputPath, templates };
+	const rawPath = typeof s.outputPath === 'string' ? s.outputPath.trim() : '';
+	const normalizedPath = rawPath ? normalizePath(rawPath) : '';
+	return { outputPath: normalizedPath && normalizedPath !== '/' ? normalizedPath : DEFAULT_SETTINGS.outputPath, templates };
 }
 
 export class SubtitleSentenceMinerSettingTab extends PluginSettingTab {

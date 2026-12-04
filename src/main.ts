@@ -24,6 +24,7 @@ export default class SubtitleSentenceMinerPlugin extends Plugin {
 		setupHello(this, WHATS_NEW);
 		this.stopped = false;
 		await this.loadSettings();
+		if (this.stopped) return;
 		const pro = createGitHubSponsors(this.app, this.manifest.id, SPONSORS, this);
 		pro.init();
 		this.pro = pro;
@@ -51,12 +52,15 @@ export default class SubtitleSentenceMinerPlugin extends Plugin {
 	onunload(): void {
 		this.stopped = true;
 		for (const miner of [...this.miners]) miner.close();
+		this.miners.clear();
+		this.pro = null;
 		resetPro();
 	}
 
 	isSubtitle(file: TFile): boolean { return /^(srt|vtt)$/i.test(file.extension); }
 
 	async openSource(file: TFile): Promise<MinerModal | null> {
+		if (this.stopped || !file) return null;
 		try {
 			if (!this.isSubtitle(file)) throw new Error('Select an SRT or VTT file in this vault.');
 			const parsed = parseSubtitles(await this.app.vault.read(file));
@@ -64,7 +68,7 @@ export default class SubtitleSentenceMinerPlugin extends Plugin {
 			const modal = new MinerModal(this, file.path, parsed);
 			modal.open();
 			return modal;
-		} catch (error) { showError(error); return null; }
+		} catch (error) { if (!this.stopped) showError(error); return null; }
 	}
 
 	async loadSettings(): Promise<void> {
@@ -74,6 +78,7 @@ export default class SubtitleSentenceMinerPlugin extends Plugin {
 	async saveSettings(): Promise<void> { await this.saveData(this.settings); }
 
 	async saveTemplate(template: CardTemplate): Promise<void> {
+		if (this.stopped) throw new Error('The plugin was unloaded.');
 		if (!isPro()) throw new Error(proText('Saved templates need Pro.'));
 		validateTemplate(template.body);
 		const name = template.name.trim();
@@ -99,6 +104,7 @@ export default class SubtitleSentenceMinerPlugin extends Plugin {
 
 	/** The preview calls this method only after the user selects Create note. */
 	async createCards(path: string, cards: Card[], template?: string): Promise<TFile> {
+		if (this.stopped) throw new Error('The plugin was unloaded.');
 		this.checkCards(cards, template);
 		validateOutputPath(path, this.app.vault.configDir);
 		const text = renderCards(cards, template);

@@ -13,13 +13,15 @@ export interface ParseResult {
 
 /** Convert a subtitle time to seconds. Refuse out-of-range minutes and seconds. */
 export function parseTime(value: string): number | null {
-	const m = /^(?:(\d{2,}):)?(\d{2}):(\d{2})[.,](\d{3})$/.exec(value);
+	if (typeof value !== 'string') return null;
+	const m = /^(?:(\d{2,}):)?(\d{2}):(\d{2})[.,](\d{3})$/.exec(value.trim());
 	if (!m || Number(m[2]) > 59 || Number(m[3]) > 59) return null;
 	return Number(m[1] ?? 0) * 3600 + Number(m[2]) * 60 + Number(m[3]) + Number(m[4]) / 1000;
 }
 
 /** Plain text only. No HTML is inserted into the app. Decode entities after tags are removed. */
 export function subtitleText(value: string): string {
+	if (typeof value !== 'string') return '';
 	const names: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
 	return value
 		.replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, '')
@@ -37,6 +39,7 @@ export function subtitleText(value: string): string {
 /** Parse local SRT and VTT blocks. Keep the input string unchanged. */
 export function parseSubtitles(input: string): ParseResult {
 	const result: ParseResult = { cues: [], warnings: [] };
+	if (typeof input !== 'string' || !input.trim()) return result;
 	const blocks = input.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').trim().split(/\n(?:[\t ]*\n)+/);
 	let number = 0;
 	for (const block of blocks) {
@@ -66,12 +69,14 @@ export function parseSubtitles(input: string): ParseResult {
 }
 
 export function filterCues(cues: Cue[], query: string): Cue[] {
-	const needle = query.toLocaleLowerCase();
+	if (!Array.isArray(cues)) return [];
+	const needle = (typeof query === 'string' ? query : '').toLocaleLowerCase();
 	return cues.filter((cue) => cue.text.toLocaleLowerCase().includes(needle));
 }
 
 export function formatTime(seconds: number): string {
-	const ms = Math.round(seconds * 1000);
+	const safeSeconds = Number.isFinite(seconds) && seconds > 0 ? seconds : 0;
+	const ms = Math.round(safeSeconds * 1000);
 	const pad = (n: number, width = 2) => String(n).padStart(width, '0');
 	return `${pad(Math.floor(ms / 3600000))}:${pad(Math.floor(ms / 60000) % 60)}:${pad(Math.floor(ms / 1000) % 60)}.${pad(ms % 1000, 3)}`;
 }

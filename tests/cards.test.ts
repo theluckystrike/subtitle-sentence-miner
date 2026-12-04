@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { exactCloze, renderCards, validateOutputPath, validateTemplate, type Card } from '../src/cards';
-import { parseSubtitles } from '../src/cues';
+import { escapeMarkdown, exactCloze, renderCards, validateOutputPath, validateTemplate, type Card } from '../src/cards';
+import { filterCues, formatTime, parseSubtitles, parseTime, subtitleText } from '../src/cues';
 
 const cue = parseSubtitles('1\n00:00:01,000 --> 00:00:03,500\nHello world.').cues[0]!;
 const card: Card = { source: 'Lessons/hello.srt', cue, answer: { kind: 'cloze', start: 6, end: 11 } };
@@ -28,5 +28,21 @@ describe('card validation and source metadata', () => {
 	it('does not expand placeholder text that comes from a cue', () => {
 		const textCard = { ...card, cue: { ...cue, text: '{{answer}}' }, answer: { kind: 'qa' as const, question: 'What?', answer: 'Secret' } };
 		expect(renderCards([textCard], '{{sentence}}')).toContain('{{answer}}');
+	});
+	it('clamps NaN, negative and infinite times in formatTime and guards non-string cue inputs', () => {
+		expect(formatTime(Number.NaN)).toBe('00:00:00.000');
+		expect(formatTime(-12.5)).toBe('00:00:00.000');
+		expect(formatTime(Number.POSITIVE_INFINITY)).toBe('00:00:00.000');
+		expect(parseTime(null as unknown as string)).toBeNull();
+		expect(subtitleText(null as unknown as string)).toBe('');
+		expect(parseSubtitles(null as unknown as string)).toEqual({ cues: [], warnings: [] });
+		expect(parseSubtitles('\uFEFF1\r\n00:00:01,000 --> 00:00:02,000\r\nHello BOM.\r\n').cues).toHaveLength(1);
+		expect(filterCues(null as unknown as never, 'hello')).toEqual([]);
+		expect(filterCues([cue], null as unknown as string)).toEqual([cue]);
+		expect(escapeMarkdown(null as unknown as string)).toBe('');
+		expect(() => exactCloze(null as unknown as string, 0, 1)).toThrow();
+		expect(() => validateTemplate(null as unknown as string)).toThrow();
+		expect(() => renderCards(null as unknown as Card[])).toThrow();
+		expect(() => validateOutputPath(null as unknown as string, '.obsidian')).toThrow();
 	});
 });
